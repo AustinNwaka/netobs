@@ -1,0 +1,35 @@
+# Network KPI & Availability Scorecard Recording Rules
+# Powers 00 — Network KPI Scorecard (24h / 7d BGP, Interface & Mgmt SLA availability + Utilisation %)
+
+groups:
+  - name: netobs_kpi_scorecard
+    interval: 30s
+    rules:
+      # Per-peer BGP availability % (24h rolling window)
+      - record: netobs_kpi_bgp_availability_24h_percent
+        expr: |
+          avg_over_time(netobs_bgp_peer_established[24h]) * 100
+
+      # Fleet-wide BGP availability % (24h rolling window)
+      - record: netobs_kpi_fleet_bgp_availability_24h_percent
+        expr: |
+          avg(avg_over_time(netobs_bgp_peer_established[24h])) * 100
+
+      # Per-interface availability % (admin-up interfaces, 24h rolling window)
+      - record: netobs_kpi_interface_availability_24h_percent
+        expr: |
+          avg_over_time(netobs_interface_oper_up[24h]) * 100
+
+      # Fleet-wide management ICMP reachability % (24h rolling window)
+      - record: netobs_kpi_mgmt_availability_24h_percent
+        expr: |
+          avg(avg_over_time(probe_success{job="blackbox-mgmt-icmp"}[24h])) * 100
+
+      # Interface RX / TX utilisation percentage (iosxe_intf_speed is in bps, rx/tx_kbps in kbps)
+      - record: netobs_interface_rx_utilization_percent
+        expr: |
+          (iosxe_intf_statistics_rx_kbps * 1000 / (iosxe_intf_speed > 0)) * 100
+
+      - record: netobs_interface_tx_utilization_percent
+        expr: |
+          (iosxe_intf_statistics_tx_kbps * 1000 / (iosxe_intf_speed > 0)) * 100

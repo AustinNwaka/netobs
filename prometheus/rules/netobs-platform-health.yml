@@ -1,0 +1,59 @@
+# Platform Health, Telemetry Freshness & Dead-Man Watchdog (Sections 3.4, 6.6, 8.1)
+
+groups:
+  - name: netobs_platform_and_watchdog
+    interval: 15s
+    rules:
+      # Always-firing dead-man heartbeat to independent external receiver (Section 6.6 / OBS-T11)
+      - alert: NetObsWatchdogHeartbeat
+        expr: vector(1)
+        labels:
+          severity: none
+          event_class: watchdog
+        annotations:
+          summary: "hq-netobs-prod Prometheus + Alertmanager heartbeat"
+          description: "Continuous 1-minute dead-man heartbeat. External watchdog alerts Operations if missed for 3 minutes."
+
+      # High CPU utilisation on IOS-XE device
+      - alert: DeviceCPUHigh
+        expr: iosxe_cpu_one_minute > 80
+        for: 3m
+        labels:
+          severity: high
+          event_class: resource
+        annotations:
+          summary: "High CPU ({{ printf \"%.1f\" $value }}%) on {{ $labels.device_id }}"
+          description: "1-minute CPU utilisation on {{ $labels.device_id }} ({{ $labels.site }}) exceeded 80% for 3 minutes."
+
+      # High Processor Memory utilisation on IOS-XE device
+      - alert: DeviceMemoryHigh
+        expr: netobs_memory_used_percent > 85
+        for: 5m
+        labels:
+          severity: high
+          event_class: resource
+        annotations:
+          summary: "High Memory ({{ printf \"%.1f\" $value }}%) on {{ $labels.device_id }}"
+          description: "Processor memory utilisation on {{ $labels.device_id }} ({{ $labels.site }}) exceeded 85% for 5 minutes."
+
+      # Collector scrape target down (OBS-T10 foundation)
+      - alert: CollectorExporterDown
+        expr: up{job=~"cisco-iosxe-mdt|loki|vector|alertmanager"} == 0
+        for: 30s
+        labels:
+          severity: critical
+          event_class: visibility-loss
+        annotations:
+          summary: "Observability exporter {{ $labels.job }} is DOWN"
+          description: "Prometheus cannot scrape {{ $labels.job }} ({{ $labels.instance }}) on hq-netobs-prod. Visibility is impaired."
+
+      # Management ICMP reachability lost from collector
+      - alert: DeviceMgmtUnreachable
+        expr: probe_success{job="blackbox-mgmt-icmp"} == 0
+        for: 30s
+        labels:
+          severity: high
+          event_class: visibility-loss
+        annotations:
+          summary: "Management IP {{ $labels.instance }} unreachable from hq-netobs-prod"
+          description: "Collector ICMP probe to {{ $labels.instance }} failed for 30s. Note: verifies collector-to-target path only."

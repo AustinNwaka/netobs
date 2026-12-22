@@ -1,0 +1,118 @@
+{
+  "uid": "sterling-nxos-detail",
+  "title": "03 — Cisco NX-OS Device Detail (gNMI + Per-Device Live Logs)",
+  "tags": ["sterling", "nx-os", "gnmi", "core", "ipn"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "15s",
+  "time": { "from": "now-1h", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "device",
+        "label": "Nexus Device",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "query": "label_values({job=\"cisco-nxos-gnmi\"}, device_id)",
+        "refresh": 2,
+        "sort": 1
+      },
+      {
+        "name": "severity",
+        "label": "Log Severity",
+        "type": "custom",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "query": "emerg,alert,crit,err,warning,notice,info,debug",
+        "current": { "text": "All", "value": "$__all" }
+      },
+      {
+        "name": "log_filter",
+        "label": "Log Search",
+        "type": "textbox",
+        "current": { "text": "", "value": "" }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Interfaces Oper Up",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "count({job=\"cisco-nxos-gnmi\", device_id=\"$device\", __name__=~\".*oper_status.*\", oper_status=\"UP\"}) or vector(0)", "refId": "A" }],
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] } } }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "BGP Peers Established",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "count({job=\"cisco-nxos-gnmi\", device_id=\"$device\", __name__=~\".*bgp.*session_state.*\", session_state=\"ESTABLISHED\"}) or vector(0)", "refId": "A" }],
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] } } }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "BFD Sessions Up",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "count({job=\"cisco-nxos-gnmi\", device_id=\"$device\", __name__=~\".*bfd.*\", operSt=\"up\"}) or vector(0)", "refId": "A" }],
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] } } }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "gNMI Collector Scrape Health",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "up{job=\"cisco-nxos-gnmi\"}", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [{ "type": "value", "options": { "1": { "text": "UP", "color": "green" }, "0": { "text": "DOWN", "color": "red" } } }]
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Interface Throughput (In / Out bps)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "rate({job=\"cisco-nxos-gnmi\", device_id=\"$device\", __name__=~\".*in_octets.*\"}[1m]) * 8 > 0", "legendFormat": "IN {{interface_name}}", "refId": "A" },
+        { "expr": "rate({job=\"cisco-nxos-gnmi\", device_id=\"$device\", __name__=~\".*out_octets.*\"}[1m]) * 8 > 0", "legendFormat": "OUT {{interface_name}}", "refId": "B" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bps", "custom": { "fillOpacity": 12, "lineInterpolation": "smooth" } } }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Interface Errors & Discards (/sec)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "rate({job=\"cisco-nxos-gnmi\", device_id=\"$device\", __name__=~\".*in_errors.*\"}[5m]) > 0", "legendFormat": "In Err {{interface_name}}", "refId": "A" },
+        { "expr": "rate({job=\"cisco-nxos-gnmi\", device_id=\"$device\", __name__=~\".*out_errors.*\"}[5m]) > 0", "legendFormat": "Out Err {{interface_name}}", "refId": "B" },
+        { "expr": "rate({job=\"cisco-nxos-gnmi\", device_id=\"$device\", __name__=~\".*in_discards.*\"}[5m]) > 0", "legendFormat": "In Discards {{interface_name}}", "refId": "C" }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "logs",
+      "title": "Live Device Syslogs — $device (Loki)",
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 12 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [
+        {
+          "expr": "{job=\"cisco-syslog\", device_id=\"$device\", severity=~\"$severity\"} |= \"$log_filter\"",
+          "refId": "A"
+        }
+      ],
+      "options": { "showTime": true, "showLabels": true, "sortOrder": "Descending", "wrapLogMessage": true }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+apiVersion: 1
+
+providers:
+  - name: "Sterling Network Observability"
+    orgId: 1
+    folder: "Sterling Network"
+    type: file
+    disableDeletion: false
+    editable: true
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/provisioning/dashboards/json

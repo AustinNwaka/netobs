@@ -1,0 +1,264 @@
+{
+  "uid": "sterling-iosxe-detail",
+  "title": "02 — Cisco IOS-XE Device Detail (MDT + Per-Device Live Logs)",
+  "tags": ["sterling", "ios-xe", "mdt", "bgp", "interfaces", "bfd"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "15s",
+  "time": { "from": "now-1h", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "device",
+        "label": "Device",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "query": "label_values(iosxe_cpu_five_seconds, device_id)",
+        "refresh": 2,
+        "sort": 1
+      },
+      {
+        "name": "severity",
+        "label": "Log Severity",
+        "type": "custom",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "query": "emerg,alert,crit,err,warning,notice,info,debug",
+        "current": { "text": "All", "value": "$__all" }
+      },
+      {
+        "name": "log_filter",
+        "label": "Log Search",
+        "type": "textbox",
+        "current": { "text": "", "value": "" }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "gauge",
+      "title": "CPU Utilisation (5s)",
+      "gridPos": { "h": 5, "w": 4, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "iosxe_cpu_five_seconds{device_id=\"$device\"}", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 60 }, { "color": "red", "value": 80 }]
+          }
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "gauge",
+      "title": "Processor Memory Used",
+      "gridPos": { "h": 5, "w": 4, "x": 4, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "netobs_memory_used_percent{device_id=\"$device\"}", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 70 }, { "color": "red", "value": 85 }]
+          }
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "BGP Established",
+      "gridPos": { "h": 5, "w": 4, "x": 8, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "count(netobs_bgp_peer_established{device_id=\"$device\"} == 1) or vector(0)", "refId": "A" }],
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] } } }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "BGP Non-Established",
+      "gridPos": { "h": 5, "w": 4, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "count(netobs_bgp_peer_established{device_id=\"$device\"} == 0) or vector(0)", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 1 }] } }
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Interfaces Up",
+      "gridPos": { "h": 5, "w": 4, "x": 16, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "count(netobs_interface_oper_up{device_id=\"$device\"} == 1) or vector(0)", "refId": "A" }],
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] } } }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Admin-Up / Oper-Down",
+      "gridPos": { "h": 5, "w": 4, "x": 20, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "count(netobs_interface_oper_up{device_id=\"$device\"} == 0 and on (device_id, name) netobs_interface_admin_up{device_id=\"$device\"} == 1) or vector(0)", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 1 }] } }
+      }
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "BGP Neighbors — State & Installed Prefixes",
+      "gridPos": { "h": 8, "w": 14, "x": 0, "y": 5 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "iosxe_bgp_installed_prefixes{device_id=\"$device\"}", "format": "table", "instant": true, "refId": "A" }],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true, "__name__": true, "instance": true, "job": true, "subscription": true,
+              "source": true, "device_id": true, "site": true, "connection_mode": true, "link": true,
+              "transport_foreign_host": true, "transport_local_host": true
+            },
+            "renameByName": {
+              "vrf_name": "VRF", "neighbor_id": "Neighbor", "description": "Description",
+              "afi_safi": "AFI/SAFI", "session_state": "State",
+              "connection_reset_reason": "Last Reset Reason", "Value": "Installed Prefixes"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "State" },
+            "properties": [
+              { "id": "custom.cellOptions", "value": { "type": "color-background" } },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "fsm-established": { "text": "Established", "color": "green" },
+                      "fsm-idle": { "text": "Idle", "color": "red" },
+                      "fsm-active": { "text": "Active", "color": "orange" },
+                      "fsm-connect": { "text": "Connect", "color": "orange" }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "BGP Installed Prefixes Over Time",
+      "gridPos": { "h": 8, "w": 10, "x": 14, "y": 5 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "iosxe_bgp_installed_prefixes{device_id=\"$device\"}", "legendFormat": "{{neighbor_id}} ({{description}})", "refId": "A" }],
+      "fieldConfig": { "defaults": { "custom": { "fillOpacity": 15, "lineInterpolation": "smooth" } } }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Interface Throughput (RX / TX kbps)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 13 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "iosxe_intf_statistics_rx_kbps{device_id=\"$device\", oper_status=\"if-oper-state-ready\"} > 0", "legendFormat": "RX {{name}} ({{description}})", "refId": "A" },
+        { "expr": "iosxe_intf_statistics_tx_kbps{device_id=\"$device\", oper_status=\"if-oper-state-ready\"} > 0", "legendFormat": "TX {{name}} ({{description}})", "refId": "B" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "Kbits", "custom": { "fillOpacity": 12, "lineInterpolation": "smooth" } } }
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "Interface Speed & P95 Utilisation (In / Out over Range)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 13 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "iosxe_intf_speed{device_id=\"$device\", oper_status=\"if-oper-state-ready\"}", "format": "table", "instant": true, "refId": "A" },
+        { "expr": "quantile_over_time(0.95, netobs_interface_rx_utilization_percent{device_id=\"$device\"}[$__range])", "format": "table", "instant": true, "refId": "B" },
+        { "expr": "quantile_over_time(0.95, netobs_interface_tx_utilization_percent{device_id=\"$device\"}[$__range])", "format": "table", "instant": true, "refId": "C" }
+      ],
+      "transformations": [
+        { "id": "merge" },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true, "instance": true, "job": true, "subscription": true, "source": true,
+              "device_id": true, "site": true, "admin_status": true, "oper_status": true,
+              "interface_type": true, "ipv4": true, "ipv4_subnet_mask": true
+            },
+            "renameByName": {
+              "name": "Interface", "description": "Description",
+              "Value #A": "Speed", "Value #B": "P95 In %", "Value #C": "P95 Out %"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Speed" }, "properties": [{ "id": "unit", "value": "bps" }] },
+          { "matcher": { "id": "byName", "options": "P95 In %" }, "properties": [{ "id": "unit", "value": "percent" }, { "id": "decimals", "value": 2 }] },
+          { "matcher": { "id": "byName", "options": "P95 Out %" }, "properties": [{ "id": "unit", "value": "percent" }, { "id": "decimals", "value": 2 }] }
+        ]
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Interface Errors, CRCs & Discards (per sec)",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 21 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "rate(iosxe_intf_statistics_in_errors_64{device_id=\"$device\"}[5m]) > 0", "legendFormat": "In Err {{name}}", "refId": "A" },
+        { "expr": "rate(iosxe_intf_statistics_out_errors{device_id=\"$device\"}[5m]) > 0", "legendFormat": "Out Err {{name}}", "refId": "B" },
+        { "expr": "rate(iosxe_intf_statistics_in_crc_errors{device_id=\"$device\"}[5m]) > 0", "legendFormat": "CRC {{name}}", "refId": "C" },
+        { "expr": "rate(iosxe_intf_statistics_in_discards_64{device_id=\"$device\"}[5m]) > 0", "legendFormat": "In Discards {{name}}", "refId": "D" }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "CPU Utilisation Trend (5s / 1m / 5m)",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 21 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "iosxe_cpu_five_seconds{device_id=\"$device\"}", "legendFormat": "5s", "refId": "A" },
+        { "expr": "iosxe_cpu_one_minute{device_id=\"$device\"}", "legendFormat": "1m", "refId": "B" },
+        { "expr": "iosxe_cpu_five_minutes{device_id=\"$device\"}", "legendFormat": "5m", "refId": "C" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100, "custom": { "fillOpacity": 12, "lineInterpolation": "smooth" } } }
+    },
+    {
+      "id": 13,
+      "type": "logs",
+      "title": "Live Device Syslogs — $device (Loki)",
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 28 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [
+        {
+          "expr": "{job=\"cisco-syslog\", device_id=\"$device\", severity=~\"$severity\"} |= \"$log_filter\"",
+          "refId": "A"
+        }
+      ],
+      "options": { "showTime": true, "showLabels": true, "sortOrder": "Descending", "wrapLogMessage": true }
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+# Vector — Cisco IOS-XE & NX-OS Syslog Collector -> Loki (Section 7.2)
+# Handles non-RFC3164 Cisco headers (sequence numbers, 4-digit year, timezone, omitted hostname)
+# Enriches every event with stable device_id, site, role, and severity before Loki delivery.
+
+api:
+  enabled: true
+  address: "0.0.0.0:8686"
+
+sources:
+  cisco_udp:
+    type: socket
+    address: "0.0.0.0:1514"
+    mode: udp
+
+  cisco_tcp:
+    type: socket
+    address: "0.0.0.0:1514"
+    mode: tcp
+
+  internal_metrics:
+    type: internal_metrics
+    scrape_interval_secs: 15
+
+transforms:
+  parse_cisco:
+    type: remap
+    inputs:
+      - cisco_udp
+      - cisco_tcp
+    source: |
+      .source_ip = string(.host) ?? "unknown"
+      .severity = "unknown"
+
+      # Decode syslog PRI (<187> -> severity = 187 % 8 = 3 -> err)
+      pri_match, err = parse_regex(.message, r'^<(?P<pri>\d+)>')
+      if err == null {
+        pri, perr = to_int(pri_match.pri)
+        if perr == null {
+          sev = mod(pri, 8)
+          if sev == 0 { .severity = "emerg" }
+          else if sev == 1 { .severity = "alert" }
+          else if sev == 2 { .severity = "crit" }
+          else if sev == 3 { .severity = "err" }
+          else if sev == 4 { .severity = "warning" }
+          else if sev == 5 { .severity = "notice" }
+          else if sev == 6 { .severity = "info" }
+          else if sev == 7 { .severity = "debug" }
+        }
+      }
+
+      # Authoritative Mgmt IP -> stable device_id / site / role enrichment (inventory/device-inventory.md)
+      .device_id = .source_ip
+      .site = "unknown"
+      .role = "unknown"
+
+      if .source_ip == "192.168.212.113" { .device_id = "SBN_HQ_CORE_1"; .site = "HQ"; .role = "core" }
+      else if .source_ip == "192.168.212.114" { .device_id = "SBN_HQ_CORE_2"; .site = "HQ"; .role = "core" }
+      else if .source_ip == "192.168.212.115" { .device_id = "SBN_HQ_INT_1";  .site = "HQ"; .role = "internet" }
+      else if .source_ip == "192.168.212.116" { .device_id = "SBN_HQ_INT_2";  .site = "HQ"; .role = "internet" }
+      else if .source_ip == "192.168.212.117" { .device_id = "SBN_HQ_WAN_1";  .site = "HQ"; .role = "wan" }
+      else if .source_ip == "192.168.212.119" { .device_id = "SBN_HQ_EXT_1";  .site = "HQ"; .role = "extranet" }
+      else if .source_ip == "192.168.212.120" { .device_id = "SBN_HQ_IPN_1";  .site = "HQ"; .role = "ipn" }
+      else if .source_ip == "192.168.212.121" { .device_id = "SBN_HQ_IPN_2";  .site = "HQ"; .role = "ipn" }
+      else if .source_ip == "192.168.211.59"  { .device_id = "SBN_M1_CORE_1"; .site = "M1"; .role = "core" }
+      else if .source_ip == "192.168.211.60"  { .device_id = "SBN_M1_CORE_2"; .site = "M1"; .role = "core" }
+      else if .source_ip == "192.168.211.61"  { .device_id = "SBN_M1_IPN_1";  .site = "M1"; .role = "ipn" }
+      else if .source_ip == "192.168.211.62"  { .device_id = "SBN_M1_IPN_2";  .site = "M1"; .role = "ipn" }
+
+sinks:
+  loki:
+    type: loki
+    inputs:
+      - parse_cisco
+    endpoint: "http://loki:3100"
+    encoding:
+      codec: text
+    labels:
+      job: "cisco-syslog"
+      device_id: "{{ device_id }}"
+      site: "{{ site }}"
+      role: "{{ role }}"
+      source_ip: "{{ source_ip }}"
+      severity: "{{ severity }}"
+
+  prometheus_internal:
+    type: prometheus_exporter
+    inputs:
+      - internal_metrics
+    address: "0.0.0.0:9598"

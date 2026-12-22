@@ -1,0 +1,64 @@
+# Alertmanager — Grouping, Routing, Inhibition & Watchdog (Sections 6.5 & 6.6)
+# Populate real receiver destinations during OBS-O02 commissioning.
+
+global:
+  resolve_timeout: 5m
+
+route:
+  group_by: ["alertname", "link_id", "site", "plane", "device_id"]
+  group_wait: 5s
+  group_interval: 30s
+  repeat_interval: 15m
+  receiver: "noc-staging-null"
+
+  routes:
+    # Dead-man heartbeat (Section 6.6 / OBS-T11): fires every 1m to independent external receiver
+    - matchers:
+        - alertname = "NetObsWatchdogHeartbeat"
+      group_wait: 0s
+      group_interval: 1m
+      repeat_interval: 1m
+      receiver: "external-watchdog-placeholder"
+
+    # Critical / P1 service-impacting alerts
+    - matchers:
+        - severity = "critical"
+      group_wait: 5s
+      repeat_interval: 15m
+      receiver: "noc-staging-null"
+
+    # High / P2 watched-link & routing redundancy alerts
+    - matchers:
+        - severity = "high"
+      group_wait: 5s
+      repeat_interval: 15m
+      receiver: "noc-staging-null"
+
+# Inhibition rules (Section 6.6):
+# Parent physical link down suppresses redundant child protocol/subinterface pages
+# WITHOUT blanket-inhibiting watched-link notices due to unrelated device/site alerts.
+inhibit_rules:
+  - source_matchers:
+      - alertname = "WatchedLinkPhysicalDown"
+    target_matchers:
+      - alertname =~ "WatchedLinkLogicalDown|BGPPeerNotEstablished"
+    equal: ["device_id", "parent_link_id"]
+
+receivers:
+  # Safe default until OBS-O02 operational receivers (Email/Teams/Webex/Ticketing) are approved
+  - name: "noc-staging-null"
+
+  # Replace with approved independent external dead-man webhook (e.g., Healthchecks / PagerDuty / external NMS)
+  - name: "external-watchdog-placeholder"
+    # webhook_configs:
+    #   - url: "https://external-watchdog.example/heartbeat"
+    #     send_resolved: false
+
+  # Example approved NOC email/webhook receiver (uncomment & inject secrets at runtime for OBS-O02):
+  # - name: "noc-primary"
+  #   email_configs:
+  #     - to: "netops@sterling.ng"
+  #       from: "netobs@sterling.ng"
+  #       smarthost: "smtp.sterling.local:25"
+  #       require_tls: false
+  #       send_resolved: false # Section 6.5: raw resolved is NOT proof of restoration

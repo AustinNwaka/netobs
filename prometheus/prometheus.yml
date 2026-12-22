@@ -1,0 +1,69 @@
+# Prometheus — Metrics Storage, Recording Rules & Alert Evaluation
+# Design reference: Sections 3.1, 6.4, 6.5 (10s critical scrape, 5s rule evaluation)
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 5s
+  external_labels:
+    collector: "hq-netobs-prod"
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+rule_files:
+  - "/etc/prometheus/rules/*.yml"
+
+scrape_configs:
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: "alertmanager"
+    static_configs:
+      - targets: ["alertmanager:9093"]
+
+  - job_name: "loki"
+    static_configs:
+      - targets: ["loki:3100"]
+
+  - job_name: "vector"
+    static_configs:
+      - targets: ["vector:9598"]
+
+  # IOS-XE Model-Driven Telemetry (Telegraf)
+  - job_name: "cisco-iosxe-mdt"
+    scrape_interval: 10s
+    static_configs:
+      - targets: ["telegraf:9273"]
+
+  # NX-OS gNMI Telemetry (active when --profile gnmi is started)
+  - job_name: "cisco-nxos-gnmi"
+    scrape_interval: 10s
+    static_configs:
+      - targets: ["gnmic:9804"]
+
+  # Management reachability probes (Section 7.1: proves collector-to-target path only)
+  - job_name: "blackbox-mgmt-icmp"
+    scrape_interval: 30s
+    metrics_path: /probe
+    params:
+      module: [icmp]
+    static_configs:
+      - targets:
+          - 192.168.212.113 # SBN_HQ_CORE_1
+          - 192.168.212.114 # SBN_HQ_CORE_2
+          - 192.168.212.115 # SBN_HQ_INT_1
+          - 192.168.212.116 # SBN_HQ_INT_2
+          - 192.168.212.117 # SBN_HQ_WAN_1
+          - 192.168.212.119 # SBN_HQ_EXT_1
+          - 192.168.212.120 # SBN_HQ_IPN_1
+          - 192.168.212.121 # SBN_HQ_IPN_2
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox:9115

@@ -1,0 +1,40 @@
+# Normalised Metric Contract Recording Rules (Section 6.4)
+# Translates platform-specific IOS-XE / NX-OS telemetry into stable netobs_* series.
+
+groups:
+  - name: netobs_iosxe_normalization
+    interval: 10s
+    rules:
+      # 1 = oper up, 0 = oper non-up (never coerces missing/unknown telemetry to 0)
+      - record: netobs_interface_oper_up
+        expr: |
+          (
+            (iosxe_intf_if_index{oper_status="if-oper-state-ready"} * 0 + 1)
+            or
+            (iosxe_intf_if_index{oper_status!="if-oper-state-ready"} * 0)
+          )
+
+      # 1 = admin up, 0 = admin down (observed state only; never replaces approved intent)
+      - record: netobs_interface_admin_up
+        expr: |
+          (
+            (iosxe_intf_if_index{admin_status="if-state-up"} * 0 + 1)
+            or
+            (iosxe_intf_if_index{admin_status!="if-state-up"} * 0)
+          )
+
+      # 1 = BGP Established, 0 = non-Established
+      - record: netobs_bgp_peer_established
+        expr: |
+          (
+            (iosxe_bgp_as{session_state="fsm-established"} * 0 + 1)
+            or
+            (iosxe_bgp_as{session_state!="fsm-established"} * 0)
+          )
+
+      # Processor memory utilisation percentage
+      - record: netobs_memory_used_percent
+        expr: |
+          100 * iosxe_mem_used_memory{name="Processor"}
+          / on (device_id, source, site)
+          iosxe_mem_total_memory{name="Processor"}

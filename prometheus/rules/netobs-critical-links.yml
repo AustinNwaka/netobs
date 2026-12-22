@@ -1,0 +1,50 @@
+# Critical-Link & Interface Alert Rules (Sections 6.4, 6.5, 6.6)
+# Note: Missing/stale telemetry raises a visibility alert, never a false physical-down or false-restored event.
+
+groups:
+  - name: netobs_critical_links
+    interval: 5s
+    rules:
+      # Admin-up interface operationally down (10s debounce per Section 6.5)
+      - alert: InterfaceOperDown
+        expr: |
+          netobs_interface_oper_up == 0
+          and on (device_id, name)
+          netobs_interface_admin_up == 1
+        for: 10s
+        labels:
+          severity: high
+          event_class: link-down
+        annotations:
+          summary: "Interface {{ $labels.name }} DOWN on {{ $labels.device_id }}"
+          description: "Device {{ $labels.device_id }} ({{ $labels.site }}) interface {{ $labels.name }} ({{ $labels.description }}) is admin-up but oper-down."
+
+      # Interface flapping: >= 3 flap increments in 5 minutes (Section 6.5)
+      - alert: InterfaceFlapping
+        expr: |
+          increase(iosxe_intf_statistics_num_flaps[5m]) >= 3
+        for: 0s
+        labels:
+          severity: high
+          event_class: link-flap
+        annotations:
+          summary: "Interface {{ $labels.name }} flapping on {{ $labels.device_id }}"
+          description: "Interface {{ $labels.name }} ({{ $labels.description }}) on {{ $labels.device_id }} recorded {{ printf \"%.0f\" $value }} flaps in the last 5m."
+
+      # Sustained interface input/CRC errors
+      - alert: InterfaceErrorsElevated
+        expr: |
+          (
+            rate(iosxe_intf_statistics_in_errors_64[5m]) > 0.5
+            or
+            rate(iosxe_intf_statistics_in_crc_errors[5m]) > 0.1
+            or
+            rate(iosxe_intf_statistics_out_errors[5m]) > 0.5
+          )
+        for: 2m
+        labels:
+          severity: warning
+          event_class: link-degraded
+        annotations:
+          summary: "Elevated errors/CRCs on {{ $labels.device_id }} {{ $labels.name }}"
+          description: "Interface {{ $labels.name }} ({{ $labels.description }}) on {{ $labels.device_id }} is experiencing sustained packet/CRC errors ({{ printf \"%.2f\" $value }}/s)."

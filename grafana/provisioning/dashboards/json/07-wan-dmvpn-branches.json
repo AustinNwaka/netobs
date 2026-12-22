@@ -1,0 +1,104 @@
+{
+  "uid": "sterling-wan-dmvpn-branches",
+  "title": "07 — WAN Hubs to Branches (DMVPN / NHRP / EIGRP / IPsec)",
+  "tags": ["sterling", "wan", "dmvpn", "nhrp", "eigrp", "branches"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "15s",
+  "time": { "from": "now-1h", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "wan_hub",
+        "label": "WAN Hub",
+        "type": "custom",
+        "multi": true,
+        "includeAll": true,
+        "allValue": "SBN_HQ_WAN_1|SBN_RC_WAN_1",
+        "query": "SBN_HQ_WAN_1,SBN_RC_WAN_1",
+        "current": { "text": "All", "value": "$__all" }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "DMVPN Tunnel Interfaces Up",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "count(netobs_interface_oper_up{device_id=~\"$wan_hub\", name=~\"Tunnel.*\"} == 1) or vector(0)", "refId": "A" }],
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] } } }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "EIGRP Spoke Flaps (15m — Loki)",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [{ "expr": "sum(count_over_time({job=\"cisco-syslog\", device_id=~\"$wan_hub\"} |= \"DUAL-5-NBRCHANGE\" |= \"is down\" [15m])) or vector(0)", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 5 }, { "color": "red", "value": 20 }] } }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "NHRP Errors (15m — Loki)",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [{ "expr": "sum(count_over_time({job=\"cisco-syslog\", device_id=~\"$wan_hub\"} |= \"DMVPN_NHRP_ERROR\" [15m])) or vector(0)", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 5 }, { "color": "red", "value": 20 }] } }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "NHRP Spoke Registrations Up (15m)",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [{ "expr": "sum(count_over_time({job=\"cisco-syslog\", device_id=~\"$wan_hub\"} |= \"NHRP_NHC_UP\" [15m])) or vector(0)", "refId": "A" }],
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] } } }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "DMVPN Tunnel Throughput (RX / TX kbps)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "iosxe_intf_statistics_rx_kbps{device_id=~\"$wan_hub\", name=~\"Tunnel.*\"} > 0", "legendFormat": "RX {{device_id}} {{name}}", "refId": "A" },
+        { "expr": "iosxe_intf_statistics_tx_kbps{device_id=~\"$wan_hub\", name=~\"Tunnel.*\"} > 0", "legendFormat": "TX {{device_id}} {{name}}", "refId": "B" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "Kbits", "custom": { "fillOpacity": 12, "lineInterpolation": "smooth" } } }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "DMVPN / NHRP / EIGRP Spoke Event Rate (5m buckets — Loki)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [
+        { "expr": "sum by (device_id) (count_over_time({job=\"cisco-syslog\", device_id=~\"$wan_hub\"} |= \"DUAL-5-NBRCHANGE\" |= \"is down\" [5m]))", "legendFormat": "EIGRP Down {{device_id}}", "refId": "A" },
+        { "expr": "sum by (device_id) (count_over_time({job=\"cisco-syslog\", device_id=~\"$wan_hub\"} |= \"DMVPN_NHRP_ERROR\" [5m]))", "legendFormat": "NHRP Error {{device_id}}", "refId": "B" },
+        { "expr": "sum by (device_id) (count_over_time({job=\"cisco-syslog\", device_id=~\"$wan_hub\"} |= \"NHRP_NHC_UP\" [5m]))", "legendFormat": "NHRP Up {{device_id}}", "refId": "C" }
+      ],
+      "fieldConfig": { "defaults": { "custom": { "drawStyle": "bars", "fillOpacity": 65 } } }
+    },
+    {
+      "id": 7,
+      "type": "logs",
+      "title": "Live WAN Hub Syslogs — DMVPN / NHRP / EIGRP / IPsec (Loki)",
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 12 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [
+        {
+          "expr": "{job=\"cisco-syslog\", device_id=~\"$wan_hub\"} |~ \"DMVPN|NHRP|DUAL|EIGRP|CRYPTO|IPSEC\"",
+          "refId": "A"
+        }
+      ],
+      "options": { "showTime": true, "showLabels": true, "sortOrder": "Descending", "wrapLogMessage": true }
+    }
+  ]
+}

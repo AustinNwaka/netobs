@@ -1,0 +1,132 @@
+# Sterling Bank Nigeria — Single-Collector Network Observability Stack
+# Host: hq-netobs-prod (172.20.250.100) | Install path: /opt/netobs
+# Design reference: docs/10-observability/Network-Observability-Design.md (ADR-137)
+#
+# Start core stack:
+#   docker compose up -d
+# Start with Nexus gNMI collector once NX-OS targets/credentials are ready:
+#   docker compose --profile gnmi up -d
+
+services:
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_SERVER_ROOT_URL=${GRAFANA_ROOT_URL:-http://172.20.250.100/}
+      - GF_INSTALL_PLUGINS=grafana-polystat-panel,volkovlabs-echarts-panel
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      - prometheus
+      - loki
+      - alertmanager
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=30d"
+      - "--storage.tsdb.retention.size=15GB"
+      - "--web.enable-remote-write-receiver"
+      - "--web.enable-lifecycle"
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/rules:/etc/prometheus/rules:ro
+      - prometheus_data:/prometheus
+    depends_on:
+      - alertmanager
+
+  alertmanager:
+    image: prom/alertmanager:latest
+    container_name: alertmanager
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/alertmanager/alertmanager.yml"
+      - "--storage.path=/alertmanager"
+    ports:
+      - "127.0.0.1:9093:9093"
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
+
+  telegraf:
+    image: telegraf:latest
+    container_name: telegraf
+    restart: unless-stopped
+    ports:
+      - "57000:57000" # Cisco IOS-XE gRPC MDT dial-out
+    volumes:
+      - ./telegraf/telegraf.conf:/etc/telegraf/telegraf.conf:ro
+
+  gnmic:
+    image: ghcr.io/openconfig/gnmic:latest
+    container_name: gnmic
+    restart: unless-stopped
+    profiles:
+      - gnmi
+    command:
+      - "--config"
+      - "/etc/gnmic/gnmic.yml"
+      - "subscribe"
+    environment:
+      - GNMIC_USERNAME=${GNMIC_USERNAME}
+      - GNMIC_PASSWORD=${GNMIC_PASSWORD}
+    volumes:
+      - ./gnmic/gnmic.yml:/etc/gnmic/gnmic.yml:ro
+
+  blackbox:
+    image: prom/blackbox-exporter:latest
+    container_name: blackbox
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/blackbox/blackbox.yml"
+    volumes:
+      - ./blackbox/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+
+  loki:
+    image: grafana/loki:3
+    container_name: loki
+    restart: unless-stopped
+    command: -config.file=/etc/loki/loki-config.yaml
+    volumes:
+      - ./loki/loki-config.yaml:/etc/loki/loki-config.yaml:ro
+      - loki_data:/loki
+
+  vector:
+    image: timberio/vector:latest-alpine
+    container_name: vector
+    restart: unless-stopped
+    command: ["--config", "/etc/vector/vector.yaml"]
+    ports:
+      - "1514:1514/udp" # Cisco IOS-XE & NX-OS Syslog UDP
+      - "1514:1514/tcp" # Cisco IOS-XE & NX-OS Syslog TCP
+    volumes:
+      - ./vector/vector.yaml:/etc/vector/vector.yaml:ro
+    depends_on:
+      - loki
+
+volumes:
+  grafana_data:
+  prometheus_data:
+  alertmanager_data:
+  loki_data:

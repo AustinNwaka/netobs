@@ -1,0 +1,47 @@
+# Routing & BGP Alert Rules (Sections 2.2, 5.5, 6.6)
+# Keeps BGP peering failures distinct from physical circuit failures (OBS-T02).
+
+groups:
+  - name: netobs_routing_bgp
+    interval: 5s
+    rules:
+      # BGP peer not Established (10s debounce)
+      - alert: BGPPeerNotEstablished
+        expr: |
+          netobs_bgp_peer_established == 0
+        for: 10s
+        labels:
+          severity: high
+          protocol: bgp
+          event_class: peer-down
+        annotations:
+          summary: "BGP peer {{ $labels.neighbor_id }} ({{ $labels.description }}) {{ $labels.session_state }} on {{ $labels.device_id }}"
+          description: "Device {{ $labels.device_id }} VRF {{ $labels.vrf_name }} AFI {{ $labels.afi_safi }} peer {{ $labels.neighbor_id }} ({{ $labels.description }}) is in state {{ $labels.session_state }}. Last reset reason: {{ $labels.connection_reset_reason }}."
+
+      # BGP session drop counter incremented (catches brief resets between polls)
+      - alert: BGPSessionFlapped
+        expr: |
+          increase(iosxe_bgp_connection_total_dropped[5m]) >= 1
+        for: 0s
+        labels:
+          severity: warning
+          protocol: bgp
+          event_class: peer-flap
+        annotations:
+          summary: "BGP peer {{ $labels.neighbor_id }} ({{ $labels.description }}) reset on {{ $labels.device_id }}"
+          description: "BGP session to {{ $labels.neighbor_id }} ({{ $labels.description }}) on {{ $labels.device_id }} dropped {{ printf \"%.0f\" $value }} time(s) in the last 5m."
+
+      # BGP Established but installed prefixes dropped to 0 (route-layer failure — OBS-T14)
+      - alert: BGPPeerZeroPrefixes
+        expr: |
+          iosxe_bgp_installed_prefixes == 0
+          and on (device_id, vrf_name, neighbor_id, afi_safi)
+          netobs_bgp_peer_established == 1
+        for: 1m
+        labels:
+          severity: high
+          protocol: bgp
+          event_class: route-loss
+        annotations:
+          summary: "BGP peer {{ $labels.neighbor_id }} Established with 0 prefixes on {{ $labels.device_id }}"
+          description: "Peer {{ $labels.neighbor_id }} ({{ $labels.description }}) on {{ $labels.device_id }} is fsm-established but has 0 installed prefixes."

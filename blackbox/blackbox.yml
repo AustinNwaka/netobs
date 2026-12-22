@@ -1,0 +1,24 @@
+# Blackbox Exporter — Active reachability probes from single collector (Section 7.1)
+# Note: Proves collector-to-target reachability only; does not imply VRF ALT or remote-site vantage.
+
+modules:
+  icmp:
+    prober: icmp
+    timeout: 5s
+    icmp:
+      preferred_ip_protocol: ip4
+
+  tcp_connect:
+    prober: tcp
+    timeout: 5s
+    tcp:
+      preferred_ip_protocol: ip4
+
+  http_2xx:
+    prober: http
+    timeout: 5s
+    http:
+      preferred_ip_protocol: ip4
+      valid_status_codes: [200, 204, 301, 302]
+      fail_if_ssl: false
+      fail_if_not_ssl: false

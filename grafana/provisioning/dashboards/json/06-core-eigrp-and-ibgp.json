@@ -1,0 +1,109 @@
+{
+  "uid": "sterling-core-eigrp-ibgp",
+  "title": "06 — Core Switches — EIGRP (Core↔Core & Core↔WAN) & iBGP AS 65111",
+  "tags": ["sterling", "core", "eigrp", "ibgp", "wan", "routing"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "15s",
+  "time": { "from": "now-1h", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "core",
+        "label": "Core Switch",
+        "type": "query",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "query": "label_values({role=\"core\"}, device_id)",
+        "refresh": 2,
+        "sort": 1
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Core EIGRP Neighbors (Sterling GRT)",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "count({device_id=~\"$core\", __name__=~\".*eigrp.*\", vrf!=\"ALT\"}) or vector(0)", "refId": "A" }],
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "orange", "value": null }, { "color": "green", "value": 1 }] } } }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Core EIGRP Neighbors (VRF ALT)",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "count({device_id=~\"$core\", __name__=~\".*eigrp.*\", vrf=\"ALT\"}) or vector(0)", "refId": "A" }],
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "orange", "value": null }, { "color": "green", "value": 1 }] } } }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Core iBGP AS 65111 Established",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "count({device_id=~\"$core\", __name__=~\".*bgp.*session_state.*\", session_state=~\"ESTABLISHED|fsm-established\"}) or vector(0)", "refId": "A" }],
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] } } }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "EIGRP Adjacency Changes (1h — Loki)",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [{ "expr": "sum(count_over_time({job=\"cisco-syslog\", role=~\"core|wan\"} |= \"DUAL-5-NBRCHANGE\" [1h])) or vector(0)", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 1 }, { "color": "red", "value": 5 }] } }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "EIGRP Neighbor Change Events Over Time (Core & WAN — Loki)",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [
+        {
+          "expr": "sum by (device_id) (count_over_time({job=\"cisco-syslog\", role=~\"core|wan\"} |= \"DUAL-5-NBRCHANGE\" [5m]))",
+          "legendFormat": "{{device_id}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "custom": { "drawStyle": "bars", "fillOpacity": 65 } } }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "BGP Adjacency Changes Over Time (Core — Loki)",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [
+        {
+          "expr": "sum by (device_id) (count_over_time({job=\"cisco-syslog\", role=\"core\"} |= \"BGP-5-ADJCHANGE\" [5m]))",
+          "legendFormat": "{{device_id}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "custom": { "drawStyle": "bars", "fillOpacity": 65 } } }
+    },
+    {
+      "id": 7,
+      "type": "logs",
+      "title": "Core & Core↔WAN EIGRP / iBGP / BFD / HSRP Live Syslogs (Loki)",
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 11 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [
+        {
+          "expr": "{job=\"cisco-syslog\", role=~\"core|wan\"} |~ \"EIGRP|DUAL|BGP|BFD|HSRP|VPC\"",
+          "refId": "A"
+        }
+      ],
+      "options": { "showTime": true, "showLabels": true, "sortOrder": "Descending", "wrapLogMessage": true }
+    }
+  ]
+}

@@ -1,0 +1,143 @@
+# Declarative Critical-Link Watchlist Register (Sections 6.2 & 6.3)
+# All entries default to staged / notifications_enabled: false until live commissioning & OBS-O03 sign-off.
+# Do NOT activate held items (KKON under ADR-136, Liquid Alt, RC Alt) until explicitly released.
+
+links:
+  # --- HQ Internet Peering (Shared GRT — ADR-122/123/126/132) ---
+  - link_id: INT-HQ1-MAINONE-STERLING
+    description: HQ R1 MainOne Sterling physical handoff
+    plane: internet-peering
+    vrf: default
+    bank: sterling
+    provider: MainOne
+    activation_state: staged
+    expected_up: false
+    notifications_enabled: false
+    notification_policy: critical-link
+    owner_team: network-operations
+    endpoints:
+      - endpoint_id: hq-r1
+        device_id: SBN_HQ_INT_1
+        interface: TenGigabitEthernet0/0/0
+    required_protocols: [bgp]
+    down_debounce: 10s
+    restore_confirmation: 20s
+    source_record: CM-HQ-0001
+    commissioning: pending-live-verification
+
+  - link_id: INT-HQ2-LIQUID-TRUNK
+    description: HQ R2 Liquid physical trunk (parent for VLANs 1177 & 1178)
+    plane: internet-peering
+    vrf: default
+    bank: shared
+    provider: Liquid
+    activation_state: staged
+    expected_up: false
+    notifications_enabled: false
+    notification_policy: critical-link
+    owner_team: network-operations
+    endpoints:
+      - endpoint_id: hq-r2
+        device_id: SBN_HQ_INT_2
+        interface: TenGigabitEthernet0/0/0
+    required_protocols: []
+    down_debounce: 10s
+    restore_confirmation: 20s
+    source_record: CM-HQ-0009
+    commissioning: pending-live-verification
+
+  - link_id: INT-HQ2-LIQUID-1178
+    parent_link_id: INT-HQ2-LIQUID-TRUNK
+    description: HQ R2 Liquid logical peering VLAN 1178 (preferred per ADR-126)
+    plane: internet-peering
+    vrf: default
+    bank: sterling
+    provider: Liquid
+    activation_state: staged
+    expected_up: false
+    notifications_enabled: false
+    notification_policy: critical-link
+    owner_team: network-operations
+    endpoints:
+      - endpoint_id: hq-r2-1178
+        device_id: SBN_HQ_INT_2
+        interface: TenGigabitEthernet0/0/0.1178
+        bgp_peer: 41.173.241.160
+        peer_asn: 30844
+    required_protocols: [bgp]
+    down_debounce: 10s
+    restore_confirmation: 20s
+    source_record: CM-HQ-0104 / ADR-126
+    commissioning: observed-fsm-idle-2026-12-22
+
+  - link_id: INT-HQ2-LIQUID-1177
+    parent_link_id: INT-HQ2-LIQUID-TRUNK
+    description: HQ R2 Liquid logical peering VLAN 1177
+    plane: internet-peering
+    vrf: default
+    bank: sterling
+    provider: Liquid
+    activation_state: staged
+    expected_up: false
+    notifications_enabled: false
+    notification_policy: critical-link
+    owner_team: network-operations
+    endpoints:
+      - endpoint_id: hq-r2-1177
+        device_id: SBN_HQ_INT_2
+        interface: TenGigabitEthernet0/0/0.1177
+        bgp_peer: 41.173.241.162
+        peer_asn: 30844
+    required_protocols: [bgp]
+    down_debounce: 10s
+    restore_confirmation: 20s
+    source_record: CM-HQ-0103 / ADR-126
+    commissioning: observed-fsm-idle-2026-12-22
+
+  - link_id: INT-HQ2-SHARED-FW
+    description: HQ R2 inside handoff to Shared Internet Firewall (Port-channel1)
+    plane: internet-inside
+    vrf: default
+    bank: shared
+    provider: internal
+    activation_state: active
+    expected_up: true
+    notifications_enabled: false # Enable after OBS-O02 receiver test passes
+    notification_policy: critical-link
+    owner_team: network-operations
+    endpoints:
+      - endpoint_id: hq-r2-po1
+        device_id: SBN_HQ_INT_2
+        interface: Port-channel1
+        bgp_peer: 192.168.1.33
+        peer_asn: 64610
+    required_protocols: [bgp]
+    down_debounce: 10s
+    restore_confirmation: 20s
+    source_record: live-mdt-2026-12-22
+    commissioning: verified-established-2026-12-22
+
+  # --- Held / Staged DCI Circuits (ADR-136 — MUST remain expected_up: false until released) ---
+  - link_id: ACI-IPN-HQ1-RC1-KKON
+    description: HQ to RC ACI-IPN standby circuit (HOLD per ADR-136)
+    plane: aci-ipn-underlay
+    vrf: ACI-IPN
+    bank: shared
+    provider: KKON
+    activation_state: staged
+    expected_up: false
+    notifications_enabled: false
+    notification_policy: critical-link
+    owner_team: network-operations
+    endpoints:
+      - endpoint_id: hq
+        device_id: SBN_HQ_IPN_1
+        interface: Ethernet1/1
+      - endpoint_id: rc
+        device_id: SBN_RC_IPN_1
+        interface: Ethernet1/4
+    required_protocols: [ospf, pim]
+    down_debounce: 10s
+    restore_confirmation: 20s
+    source_record: ADR-136
+    commissioning: HOLD-pending-live-reconciliation-and-tests

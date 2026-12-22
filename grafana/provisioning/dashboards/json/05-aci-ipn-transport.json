@@ -1,0 +1,111 @@
+{
+  "uid": "sterling-aci-ipn-transport",
+  "title": "05 — ACI Multi-Pod IPN Transport (VRF ACI-IPN, OSPF, PIM Bidir & RP)",
+  "tags": ["sterling", "aci-ipn", "ospf", "pim", "multicast", "bfd"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "15s",
+  "time": { "from": "now-1h", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "ipn",
+        "label": "IPN Switch",
+        "type": "query",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "query": "label_values({job=\"cisco-nxos-gnmi\", role=\"ipn\"}, device_id)",
+        "refresh": 2,
+        "sort": 1
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "ACI-IPN OSPF Area 0.0.0.4 Full",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "count({job=\"cisco-nxos-gnmi\", device_id=~\"$ipn\", __name__=~\".*ospf.*ACI_IPN.*\", operSt=\"full\"}) or vector(0)", "refId": "A" }],
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] } } }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "PIM Bidir Neighbors Up",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "count({job=\"cisco-nxos-gnmi\", device_id=~\"$ipn\", __name__=~\".*pim.*nbr.*\"}) or vector(0)", "refId": "A" }],
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] } } }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Phantom RP (172.25.3.2) Active Mappings",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "count({job=\"cisco-nxos-gnmi\", device_id=~\"$ipn\", __name__=~\".*pim.*rp.*\"}) or vector(0)", "refId": "A" }],
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "orange", "value": null }, { "color": "green", "value": 1 }] } } }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "ACI-IPN BFD Sessions Up",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "count({job=\"cisco-nxos-gnmi\", device_id=~\"$ipn\", __name__=~\".*bfd.*\", operSt=\"up\"}) or vector(0)", "refId": "A" }],
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] } } }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "ACI-IPN Spine & Metro Link Throughput (bps)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "rate({job=\"cisco-nxos-gnmi\", device_id=~\"$ipn\", __name__=~\".*in_octets.*\"}[1m]) * 8 > 0", "legendFormat": "IN {{device_id}} {{interface_name}}", "refId": "A" },
+        { "expr": "rate({job=\"cisco-nxos-gnmi\", device_id=~\"$ipn\", __name__=~\".*out_octets.*\"}[1m]) * 8 > 0", "legendFormat": "OUT {{device_id}} {{interface_name}}", "refId": "B" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bps", "custom": { "fillOpacity": 12, "lineInterpolation": "smooth" } } }
+    },
+    {
+      "id": 6,
+      "type": "table",
+      "title": "ACI-IPN Links — P95 In / Out bps (Selected Range)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "quantile_over_time(0.95, rate({job=\"cisco-nxos-gnmi\", device_id=~\"$ipn\", __name__=~\".*in_octets.*\"}[1m])[$__range:1m]) * 8", "format": "table", "instant": true, "refId": "A" },
+        { "expr": "quantile_over_time(0.95, rate({job=\"cisco-nxos-gnmi\", device_id=~\"$ipn\", __name__=~\".*out_octets.*\"}[1m])[$__range:1m]) * 8", "format": "table", "instant": true, "refId": "B" }
+      ],
+      "transformations": [
+        { "id": "merge" },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": { "Time": true, "instance": true, "job": true, "role": true },
+            "renameByName": { "device_id": "IPN Switch", "interface_name": "Interface", "Value #A": "P95 In", "Value #B": "P95 Out" }
+          }
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bps" } }
+    },
+    {
+      "id": 7,
+      "type": "logs",
+      "title": "ACI-IPN OSPF / PIM Bidir / RP / DF / DHCP Relay Live Logs (Loki)",
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 12 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [
+        {
+          "expr": "{job=\"cisco-syslog\", role=\"ipn\"} |~ \"PIM|OSPF|BFD|MCAST|IGMP|DHCP|RP|DF\"",
+          "refId": "A"
+        }
+      ],
+      "options": { "showTime": true, "showLabels": true, "sortOrder": "Descending", "wrapLogMessage": true }
+    }
+  ]
+}
