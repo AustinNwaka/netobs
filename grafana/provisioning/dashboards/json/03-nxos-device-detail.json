@@ -109,7 +109,7 @@
       "title": "Interfaces Up",
       "gridPos": { "h": 5, "w": 4, "x": 20, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "expr": "count(nxos_intf_eth_bw{device_id=\"$device\", state=\"up\"}) or count(nxos_intf_eth_inrate1_bits{device_id=\"$device\", svi_line_proto=\"up\"}) or vector(0)", "refId": "A" }],
+      "targets": [{ "expr": "count(count by (TABLE_interface) (nxos_intf_eth_inrate1_bits{device_id=\"$device\", state=\"up\"} or nxos_intf_eth_inrate1_bits{device_id=\"$device\", svi_line_proto=\"up\"})) or vector(0)", "refId": "A" }],
       "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] } } }
     },
     {
@@ -119,9 +119,9 @@
       "gridPos": { "h": 8, "w": 14, "x": 0, "y": 5 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
-        { "expr": "nxos_bgp_neighboras{device_id=\"$device\"}", "format": "table", "instant": true, "refId": "A" },
-        { "expr": "nxos_bgp_prefixreceived{device_id=\"$device\"}", "format": "table", "instant": true, "refId": "B" },
-        { "expr": "nxos_bgp_outq{device_id=\"$device\"}", "format": "table", "instant": true, "refId": "C" }
+        { "expr": "max by (TABLE_vrf, TABLE_neighbor, state) (nxos_bgp_neighboras{device_id=\"$device\"})", "format": "table", "instant": true, "refId": "A" },
+        { "expr": "max by (TABLE_vrf, TABLE_neighbor, state) (nxos_bgp_prefixreceived{device_id=\"$device\"})", "format": "table", "instant": true, "refId": "B" },
+        { "expr": "max by (TABLE_vrf, TABLE_neighbor, state) (nxos_bgp_outq{device_id=\"$device\"})", "format": "table", "instant": true, "refId": "C" }
       ],
       "transformations": [
         { "id": "merge" },
@@ -129,7 +129,8 @@
           "id": "organize",
           "options": {
             "excludeByName": {
-              "Time": true, "instance": true, "job": true, "subscription": true,
+              "Time": true, "__name__": true, "show_bgp_all_summary": true,
+              "instance": true, "job": true, "subscription": true,
               "source": true, "device_id": true, "site": true, "TABLE_af": true, "TABLE_saf": true
             },
             "renameByName": {
@@ -196,8 +197,8 @@
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 13 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
-        { "expr": "nxos_intf_eth_inrate1_bits{device_id=\"$device\"} > 0", "legendFormat": "IN {{TABLE_interface}}", "refId": "A" },
-        { "expr": "nxos_intf_eth_outrate1_bits{device_id=\"$device\"} > 0", "legendFormat": "OUT {{TABLE_interface}}", "refId": "B" }
+        { "expr": "max by (TABLE_interface) (nxos_intf_eth_inrate1_bits{device_id=\"$device\"}) > 0", "legendFormat": "IN {{TABLE_interface}}", "refId": "A" },
+        { "expr": "max by (TABLE_interface) (nxos_intf_eth_outrate1_bits{device_id=\"$device\"}) > 0", "legendFormat": "OUT {{TABLE_interface}}", "refId": "B" }
       ],
       "fieldConfig": { "defaults": { "unit": "bps", "custom": { "fillOpacity": 12, "lineInterpolation": "smooth" } } }
     },
@@ -208,21 +209,19 @@
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 13 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
-        { "expr": "topk(20, quantile_over_time(0.95, nxos_intf_eth_inrate1_bits{device_id=\"$device\"}[$__range]))", "format": "table", "instant": true, "refId": "A" },
-        { "expr": "topk(20, quantile_over_time(0.95, nxos_intf_eth_outrate1_bits{device_id=\"$device\"}[$__range]))", "format": "table", "instant": true, "refId": "B" }
+        { "expr": "topk(20, max by (TABLE_interface) (quantile_over_time(0.95, nxos_intf_eth_inrate1_bits{device_id=\"$device\"}[$__range])))", "format": "table", "instant": true, "refId": "A" },
+        { "expr": "topk(20, max by (TABLE_interface) (quantile_over_time(0.95, nxos_intf_eth_outrate1_bits{device_id=\"$device\"}[$__range])))", "format": "table", "instant": true, "refId": "B" }
       ],
       "transformations": [
         { "id": "merge" },
         {
           "id": "organize",
           "options": {
-            "excludeByName": {
-              "Time": true, "instance": true, "job": true, "subscription": true, "source": true,
-              "device_id": true, "site": true, "svi_arp_type": true, "svi_mac": true, "svi_rsn_desc": true
-            },
+            "excludeByName": { "Time": true },
             "renameByName": {
-              "TABLE_interface": "Interface", "desc": "Description", "state": "State",
-              "Value #A": "P95 In", "Value #B": "P95 Out"
+              "TABLE_interface": "Interface",
+              "Value #A": "P95 In",
+              "Value #B": "P95 Out"
             }
           }
         }
