@@ -138,6 +138,20 @@
       "fieldConfig": {
         "overrides": [
           {
+            "matcher": { "id": "byName", "options": "Device" },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open IOS-XE Device Detail",
+                    "url": "/d/sterling-iosxe-detail?var-device=${__value.raw}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
             "matcher": { "id": "byName", "options": "State" },
             "properties": [
               { "id": "custom.cellOptions", "value": { "type": "color-background" } },
