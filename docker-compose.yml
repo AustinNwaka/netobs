@@ -85,9 +85,9 @@ services:
     profiles:
       - gnmi
     command:
+      - "subscribe"
       - "--config"
       - "/etc/gnmic/gnmic.yml"
-      - "subscribe"
     environment:
       - GNMIC_USERNAME=${GNMIC_USERNAME}
       - GNMIC_PASSWORD=${GNMIC_PASSWORD}

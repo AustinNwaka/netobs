@@ -1,0 +1,99 @@
+# gNMIc — Cisco NX-OS 10.5(6)M gNMI Dial-In Collector
+# Design reference: Sections 5.1–5.7 (OBS-101..104, OBS-201..215, OBS-301..304)
+# Credentials are injected via GNMIC_USERNAME / GNMIC_PASSWORD environment variables (.env).
+# Note: NX-OS 10.5 defaults to 8 concurrent gNMI calls per VRF — keep subscriptions grouped.
+
+port: 50051
+encoding: json_ietf
+timeout: 15s
+# Set skip-verify: false and configure tls-ca once internal CA certs are deployed (Section 8.2)
+skip-verify: true
+
+targets:
+  SBN_HQ_CORE_1:
+    address: 192.168.212.113:50051
+    tags:
+      - device_id=SBN_HQ_CORE_1
+      - site=HQ
+      - role=core
+    subscriptions:
+      - nxos-interfaces
+      - nxos-system
+      - nxos-bgp
+      - nxos-core-dme
+
+  # Uncomment as additional Nexus devices are onboarded:
+  # SBN_HQ_CORE_2:
+  #   address: 192.168.212.114:50051
+  #   tags: [device_id=SBN_HQ_CORE_2, site=HQ, role=core]
+  #   subscriptions: [nxos-interfaces, nxos-system, nxos-bgp, nxos-core-dme]
+  # SBN_HQ_IPN_1:
+  #   address: 192.168.212.120:50051
+  #   tags: [device_id=SBN_HQ_IPN_1, site=HQ, role=ipn]
+  #   subscriptions: [nxos-interfaces, nxos-system, nxos-bgp, nxos-ipn-dme]
+  # SBN_HQ_IPN_2:
+  #   address: 192.168.212.121:50051
+  #   tags: [device_id=SBN_HQ_IPN_2, site=HQ, role=ipn]
+  #   subscriptions: [nxos-interfaces, nxos-system, nxos-bgp, nxos-ipn-dme]
+  # SBN_M1_CORE_1:
+  #   address: 192.168.211.59:50051
+  #   tags: [device_id=SBN_M1_CORE_1, site=M1, role=core]
+  #   subscriptions: [nxos-interfaces, nxos-system, nxos-bgp, nxos-core-dme]
+  # SBN_M1_CORE_2:
+  #   address: 192.168.211.60:50051
+  #   tags: [device_id=SBN_M1_CORE_2, site=M1, role=core]
+  #   subscriptions: [nxos-interfaces, nxos-system, nxos-bgp, nxos-core-dme]
+
+subscriptions:
+  nxos-interfaces:
+    origin: openconfig
+    stream-mode: sample
+    sample-interval: 30s
+    paths:
+      - /interfaces/interface/state/oper-status
+      - /interfaces/interface/state/admin-status
+      - /interfaces/interface/state/counters
+
+  nxos-bgp:
+    origin: openconfig
+    stream-mode: sample
+    sample-interval: 10s
+    paths:
+      - /network-instances/network-instance/protocols/protocol/bgp/neighbors/neighbor/state
+
+  nxos-system:
+    origin: device
+    stream-mode: sample
+    sample-interval: 30s
+    paths:
+      - sys/procsys
+
+  nxos-core-dme:
+    origin: device
+    stream-mode: sample
+    sample-interval: 10s
+    paths:
+      - sys/eigrp/inst
+      - sys/bfd/inst
+
+  nxos-ipn-dme:
+    origin: device
+    stream-mode: sample
+    sample-interval: 10s
+    paths:
+      - sys/ospf/inst-DCI/dom-default
+      - sys/ospf/inst-IPN/dom-ACI-IPN
+      - sys/bfd/inst
+      - sys/pim/inst
+      - sys/eps/epId-1
+
+outputs:
+  prom-out:
+    type: prometheus
+    listen: :9804
+    path: /metrics
+    metric-prefix: nxos
+    expiration: 2m
+    export-timestamps: false
+    strings-as-labels: true
+    add-target: none
