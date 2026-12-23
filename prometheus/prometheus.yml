@@ -52,14 +52,25 @@ scrape_configs:
       module: [icmp]
     static_configs:
       - targets:
+          # HQ
           - 192.168.212.113 # SBN_HQ_CORE_1
           - 192.168.212.114 # SBN_HQ_CORE_2
           - 192.168.212.115 # SBN_HQ_INT_1
           - 192.168.212.116 # SBN_HQ_INT_2
           - 192.168.212.117 # SBN_HQ_WAN_1
-          - 192.168.212.119 # SBN_HQ_EXT_1
           - 192.168.212.120 # SBN_HQ_IPN_1
           - 192.168.212.121 # SBN_HQ_IPN_2
+          # M1
+          - 192.168.211.59  # SBN_M1_CORE_1
+          - 192.168.211.60  # SBN_M1_CORE_2
+          - 192.168.211.61  # SBN_M1_IPN_1
+          - 192.168.211.62  # SBN_M1_IPN_2
+          # RC
+          - 192.168.216.29  # SBN_RC_INT_1
+          - 192.168.216.31  # SBN_RC_WAN_1
+          - 192.168.216.34  # SBN-RC-CORE-SW01
+          - 192.168.216.101 # SBN_RC_IPN_01
+          - 192.168.216.102 # SBN_RC_IPN_02
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target

@@ -65,6 +65,11 @@ transforms:
       else if .source_ip == "192.168.211.60"  { .device_id = "SBN_M1_CORE_2"; .site = "M1"; .role = "core" }
       else if .source_ip == "192.168.211.61"  { .device_id = "SBN_M1_IPN_1";  .site = "M1"; .role = "ipn" }
       else if .source_ip == "192.168.211.62"  { .device_id = "SBN_M1_IPN_2";  .site = "M1"; .role = "ipn" }
+      else if .source_ip == "192.168.216.29"  { .device_id = "SBN_RC_INT_1";     .site = "RC"; .role = "internet" }
+      else if .source_ip == "192.168.216.31"  { .device_id = "SBN_RC_WAN_1";     .site = "RC"; .role = "wan" }
+      else if .source_ip == "192.168.216.34"  { .device_id = "SBN-RC-CORE-SW01"; .site = "RC"; .role = "core" }
+      else if .source_ip == "192.168.216.101" { .device_id = "SBN_RC_IPN_01";    .site = "RC"; .role = "ipn" }
+      else if .source_ip == "192.168.216.102" { .device_id = "SBN_RC_IPN_02";    .site = "RC"; .role = "ipn" }
 
 sinks:
   loki:

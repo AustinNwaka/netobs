@@ -162,18 +162,44 @@ devices:
     activation_state: planned
 
   # --- RC (Rack Center Oregun / DC3 / ACI Pod 3) ---
-  - device_id: SBN_RC_CORE_SWV
-    aliases: [SBN_RC_CORE_1, SBN_RC_CORE_2]
+  - device_id: SBN-RC-CORE-SW01
+    aliases: [SBN_RC_CORE, SBN_RC_CORE_SWV, SBN_RC_CORE_1, SBN_RC_CORE_2]
     site: RC
     role: core
     platform: C9500-48Y4C-SWV
     os: ios-xe
     software_target: "17.15.5 MD"
-    mgmt_ip: "" # Pending IPAM / live capture confirmation
+    mgmt_ip: 192.168.216.34
     mgmt_vrf: Mgmt-vrf
     collection: [telegraf-mdt, vector-syslog, blackbox-icmp]
     profiles: [OBS-101, OBS-102, OBS-103, OBS-104, OBS-107, OBS-301, OBS-302, OBS-303, OBS-304]
-    activation_state: planned
+    activation_state: active
+
+  - device_id: SBN_RC_IPN_01
+    aliases: [SBN_RC_IPN_1]
+    site: RC
+    role: ipn
+    platform: N9K-C93180YC-FX3
+    os: nx-os
+    software_target: "10.5(6)M"
+    mgmt_ip: 192.168.216.101
+    mgmt_vrf: management
+    collection: [telegraf-mdt, vector-syslog, blackbox-icmp]
+    profiles: [OBS-101, OBS-102, OBS-103, OBS-104, OBS-107, OBS-201, OBS-202, OBS-203, OBS-204, OBS-211, OBS-212, OBS-213, OBS-214, OBS-215]
+    activation_state: active
+
+  - device_id: SBN_RC_IPN_02
+    aliases: [SBN_RC_IPN_2]
+    site: RC
+    role: ipn
+    platform: N9K-C93180YC-FX3
+    os: nx-os
+    software_target: "10.5(6)M"
+    mgmt_ip: 192.168.216.102
+    mgmt_vrf: management
+    collection: [telegraf-mdt, vector-syslog, blackbox-icmp]
+    profiles: [OBS-101, OBS-102, OBS-103, OBS-104, OBS-107, OBS-201, OBS-202, OBS-203, OBS-204, OBS-211, OBS-212, OBS-213, OBS-214, OBS-215]
+    activation_state: active
 
   - device_id: SBN_RC_INT_1
     aliases: []
@@ -182,11 +208,11 @@ devices:
     platform: C8500-12X4QC
     os: ios-xe
     software_target: "17.15.6 MD"
-    mgmt_ip: "" # Pending IPAM confirmation
+    mgmt_ip: 192.168.216.29
     mgmt_vrf: Mgmt-intf
     collection: [telegraf-mdt, vector-syslog, blackbox-icmp]
     profiles: [OBS-101, OBS-102, OBS-103, OBS-104, OBS-107, OBS-501, OBS-502]
-    activation_state: planned
+    activation_state: active
 
   - device_id: SBN_RC_WAN_1
     aliases: []
@@ -195,11 +221,11 @@ devices:
     platform: C8500-12X4QC
     os: ios-xe
     software_target: "17.15.6 MD"
-    mgmt_ip: "" # Pending IPAM confirmation
+    mgmt_ip: 192.168.216.31
     mgmt_vrf: Mgmt-intf
     collection: [telegraf-mdt, vector-syslog, blackbox-icmp]
     profiles: [OBS-101, OBS-102, OBS-103, OBS-104, OBS-107, OBS-401, OBS-402, OBS-403]
-    activation_state: planned
+    activation_state: active
 
   - device_id: SBN_RC_EXT_1
     aliases: []
@@ -208,7 +234,7 @@ devices:
     platform: C8300-1N1S-4T2X
     os: ios-xe
     software_target: "17.15.6 MD"
-    mgmt_ip: "" # Pending IPAM confirmation
+    mgmt_ip: "" # Pending network integration
     mgmt_vrf: Mgmt-intf
     collection: [telegraf-mdt, vector-syslog, blackbox-icmp]
     profiles: [OBS-101, OBS-103, OBS-104, OBS-107, OBS-601]
