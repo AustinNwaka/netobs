@@ -301,21 +301,30 @@
     {
       "id": 13,
       "type": "table",
-      "title": "Optics DOM — Transceiver Tx / Rx Power & Temp (OBS-104)",
+      "title": "Optics DOM — Transceiver Tx / Rx Power & Laser Bias (OBS-104)",
       "gridPos": { "h": 7, "w": 12, "x": 12, "y": 30 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
-        { "expr": "iosxe_dom_output_power_value{device_id=\"$device\"}", "format": "table", "instant": true, "refId": "A" },
-        { "expr": "iosxe_dom_input_power_value{device_id=\"$device\"}", "format": "table", "instant": true, "refId": "B" },
-        { "expr": "iosxe_dom_internal_temp{device_id=\"$device\"}", "format": "table", "instant": true, "refId": "C" }
+        { "expr": "iosxe_dom_physical_channels_channel_state_output_power_instant{device_id=\"$device\"}", "format": "table", "instant": true, "refId": "A" },
+        { "expr": "iosxe_dom_physical_channels_channel_state_input_power_instant{device_id=\"$device\"}", "format": "table", "instant": true, "refId": "B" },
+        { "expr": "iosxe_dom_physical_channels_channel_state_laser_bias_current_instant{device_id=\"$device\"}", "format": "table", "instant": true, "refId": "C" }
       ],
       "transformations": [
         { "id": "merge" },
         {
           "id": "organize",
           "options": {
-            "excludeByName": { "Time": true, "instance": true, "job": true, "subscription": true, "source": true, "device_id": true, "site": true },
-            "renameByName": { "name": "Port", "vendor": "Vendor", "vendor_part": "Part", "Value #A": "Tx (dBm)", "Value #B": "Rx (dBm)", "Value #C": "Temp (°C)" }
+            "excludeByName": {
+              "Time": true, "instance": true, "job": true, "subscription": true, "source": true,
+              "device_id": true, "site": true, "state_connector_type": true, "state_date_code": true,
+              "state_form_factor": true, "state_otn_compliance_code": true, "state_present": true,
+              "state_sonet_sdh_compliance_code": true, "state_vendor_rev": true
+            },
+            "renameByName": {
+              "name": "Port", "state_ethernet_pmd": "Type", "state_vendor": "Vendor",
+              "state_vendor_part": "Part", "state_serial_no": "Serial",
+              "Value #A": "Tx (dBm)", "Value #B": "Rx (dBm)", "Value #C": "Bias (mA)"
+            }
           }
         }
       ]
