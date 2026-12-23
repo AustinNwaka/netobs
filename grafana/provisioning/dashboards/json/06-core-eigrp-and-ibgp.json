@@ -47,7 +47,7 @@
       "title": "Core iBGP Established Peers",
       "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "expr": "count(nxos_bgp_prefixreceived{device_id=~\"$core\", state=\"Established\"}) or vector(0)", "refId": "A" }],
+      "targets": [{ "expr": "count(count by (device_id, TABLE_vrf, TABLE_neighbor) (nxos_bgp_prefixreceived{device_id=~\"$core\", state=\"Established\"})) or vector(0)", "refId": "A" }],
       "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] } } }
     },
     {

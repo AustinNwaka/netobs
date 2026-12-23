@@ -80,7 +80,7 @@
       "title": "BGP Peers Established",
       "gridPos": { "h": 5, "w": 4, "x": 8, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "expr": "count(nxos_bgp_prefixreceived{device_id=\"$device\", state=\"Established\"}) or vector(0)", "refId": "A" }],
+      "targets": [{ "expr": "count(count by (TABLE_vrf, TABLE_neighbor) (nxos_bgp_prefixreceived{device_id=\"$device\", state=\"Established\"})) or vector(0)", "refId": "A" }],
       "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] } } }
     },
     {
@@ -89,7 +89,7 @@
       "title": "BGP Peers Non-Established",
       "gridPos": { "h": 5, "w": 4, "x": 12, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "expr": "count(nxos_bgp_neighboras{device_id=\"$device\", state!=\"Established\"}) or vector(0)", "refId": "A" }],
+      "targets": [{ "expr": "count(count by (TABLE_vrf, TABLE_neighbor) (nxos_bgp_neighboras{device_id=\"$device\", state!=\"Established\"})) or vector(0)", "refId": "A" }],
       "fieldConfig": {
         "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 1 }] } }
       }
