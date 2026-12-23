@@ -15,7 +15,7 @@
         "multi": true,
         "includeAll": true,
         "datasource": { "type": "prometheus", "uid": "prometheus" },
-        "query": "label_values(nxos_vni_vni{device_id!~\".*NEW.*\"}, device_id)",
+        "query": "label_values(nxos_vni_vni{device_id!~\"SBN_HQ_IPN|.*NEW.*\"}, device_id)",
         "refresh": 2,
         "sort": 1
       }
