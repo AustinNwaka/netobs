@@ -1,7 +1,7 @@
 {
   "uid": "sterling-nxos-detail",
   "title": "03 — Cisco NX-OS Device Detail (MDT Dial-Out + Per-Device Live Logs)",
-  "tags": ["sterling", "nx-os", "mdt", "core", "ipn", "bgp", "bfd"],
+  "tags": ["sterling", "nx-os", "mdt", "core", "ipn", "bgp", "eigrp", "bfd"],
   "timezone": "browser",
   "schemaVersion": 39,
   "refresh": "15s",
@@ -13,7 +13,7 @@
         "label": "Nexus Device",
         "type": "query",
         "datasource": { "type": "prometheus", "uid": "prometheus" },
-        "query": "label_values(sys_procsys_bootTime, device_id)",
+        "query": "label_values(nxos_sys_cpu_state_idle, device_id)",
         "refresh": 2,
         "sort": 1
       },
@@ -38,40 +38,58 @@
   "panels": [
     {
       "id": 1,
-      "type": "stat",
-      "title": "Interfaces Oper Up",
-      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
+      "type": "gauge",
+      "title": "CPU Used %",
+      "gridPos": { "h": 5, "w": 4, "x": 0, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "expr": "count(sys_intf_bw{device_id=\"$device\", operSt=\"up\"}) or vector(0)", "refId": "A" }],
-      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] } } }
+      "targets": [{ "expr": "100 - nxos_sys_cpu_state_idle{device_id=\"$device\"}", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 60 }, { "color": "red", "value": 80 }]
+          }
+        }
+      }
     },
     {
       "id": 2,
-      "type": "stat",
-      "title": "Admin-Up / Oper-Down",
-      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 0 },
+      "type": "gauge",
+      "title": "Memory Used %",
+      "gridPos": { "h": 5, "w": 4, "x": 4, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "expr": "count(sys_intf_bw{device_id=\"$device\", adminSt=\"up\", operSt!=\"up\"}) or vector(0)", "refId": "A" }],
+      "targets": [{ "expr": "100 * nxos_sys_memory_usage_used{device_id=\"$device\"} / nxos_sys_memory_usage_total{device_id=\"$device\"}", "refId": "A" }],
       "fieldConfig": {
-        "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 1 }] } }
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 70 }, { "color": "red", "value": 85 }]
+          }
+        }
       }
     },
     {
       "id": 3,
       "type": "stat",
       "title": "BGP Peers Established",
-      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 0 },
+      "gridPos": { "h": 5, "w": 4, "x": 8, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "expr": "sum(sys_bgp_inst_numEstPeers{device_id=\"$device\"}) or vector(0)", "refId": "A" }],
+      "targets": [{ "expr": "count(nxos_bgp_prefixreceived{device_id=\"$device\", state=\"Established\"}) or vector(0)", "refId": "A" }],
       "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] } } }
     },
     {
       "id": 4,
       "type": "stat",
-      "title": "BGP Peers Pending",
-      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 0 },
+      "title": "BGP Peers Non-Established",
+      "gridPos": { "h": 5, "w": 4, "x": 12, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "expr": "sum(sys_bgp_inst_numPeersPending{device_id=\"$device\"}) or vector(0)", "refId": "A" }],
+      "targets": [{ "expr": "count(nxos_bgp_neighboras{device_id=\"$device\", state!=\"Established\"}) or vector(0)", "refId": "A" }],
       "fieldConfig": {
         "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 1 }] } }
       }
@@ -79,31 +97,31 @@
     {
       "id": 5,
       "type": "stat",
-      "title": "BFD Interfaces Configured",
-      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 0 },
+      "title": "EIGRP Neighbors Up",
+      "gridPos": { "h": 5, "w": 4, "x": 16, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "expr": "count(sys_bfd_inst_bfdCfgState{device_id=\"$device\"}) or vector(0)", "refId": "A" }],
-      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] } } }
+      "targets": [{ "expr": "count(nxos_eigrp_peer_holdtime{device_id=\"$device\"}) or vector(0)", "refId": "A" }],
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] } } }
     },
     {
       "id": 6,
       "type": "stat",
-      "title": "EIGRP Instances",
-      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 0 },
+      "title": "Interfaces Up",
+      "gridPos": { "h": 5, "w": 4, "x": 20, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "expr": "count(sys_eigrp_flushRoutes{device_id=\"$device\"}) or vector(0)", "refId": "A" }],
-      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] } } }
+      "targets": [{ "expr": "count(nxos_intf_eth_bw{device_id=\"$device\", state=\"up\"}) or count(nxos_intf_eth_inrate1_bits{device_id=\"$device\", svi_line_proto=\"up\"}) or vector(0)", "refId": "A" }],
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] } } }
     },
     {
       "id": 7,
       "type": "table",
-      "title": "BGP Per-VRF Summary (Configured / Established / Pending)",
-      "gridPos": { "h": 7, "w": 14, "x": 0, "y": 4 },
+      "title": "BGP Neighbors — VRF, Remote AS, State & Prefixes Received",
+      "gridPos": { "h": 8, "w": 14, "x": 0, "y": 5 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
-        { "expr": "sys_bgp_inst_numPeers{device_id=\"$device\"}", "format": "table", "instant": true, "refId": "A" },
-        { "expr": "sys_bgp_inst_numEstPeers{device_id=\"$device\"}", "format": "table", "instant": true, "refId": "B" },
-        { "expr": "sys_bgp_inst_numPeersPending{device_id=\"$device\"}", "format": "table", "instant": true, "refId": "C" }
+        { "expr": "nxos_bgp_neighboras{device_id=\"$device\"}", "format": "table", "instant": true, "refId": "A" },
+        { "expr": "nxos_bgp_prefixreceived{device_id=\"$device\"}", "format": "table", "instant": true, "refId": "B" },
+        { "expr": "nxos_bgp_outq{device_id=\"$device\"}", "format": "table", "instant": true, "refId": "C" }
       ],
       "transformations": [
         { "id": "merge" },
@@ -111,76 +129,12 @@
           "id": "organize",
           "options": {
             "excludeByName": {
-              "Time": true, "instance": true, "job": true, "subscription": true, "source": true,
-              "device_id": true, "site": true, "dn": true, "sys_bgp_inst": true, "rn": true,
-              "always": true, "bwRefUnit": true, "ctrl": true, "disPolBatch": true, "disPolBatchNexthop": true,
-              "fabricSoo": true, "flushRoutes": true, "isolate": true, "isolationSt": true,
-              "lnkStClnt": true, "lnkStSrvr": true, "memAlert": true, "mode": true, "nhSupprDefRes": true,
-              "rdDual": true, "routerMac": true, "rtrIdAuto": true, "type": true, "vtepIp": true, "vtepVirtIp": true
+              "Time": true, "instance": true, "job": true, "subscription": true,
+              "source": true, "device_id": true, "site": true, "TABLE_af": true, "TABLE_saf": true
             },
             "renameByName": {
-              "name": "VRF", "asn": "ASN", "operRtrId": "Router ID", "operSt": "State",
-              "Value #A": "Configured Peers", "Value #B": "Established", "Value #C": "Pending"
-            }
-          }
-        }
-      ]
-    },
-    {
-      "id": 8,
-      "type": "table",
-      "title": "BFD Configured Interfaces",
-      "gridPos": { "h": 7, "w": 10, "x": 14, "y": 4 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [
-        { "expr": "sys_bfd_inst_bfdCfgState{device_id=\"$device\"}", "format": "table", "instant": true, "refId": "A" }
-      ],
-      "transformations": [
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true, "__name__": true, "instance": true, "job": true, "subscription": true,
-              "source": true, "device_id": true, "site": true, "dn": true, "sys_bfd_inst": true, "rn": true, "Value": true
-            },
-            "renameByName": {
-              "id": "Interface", "adminSt": "Admin", "type": "AF", "hwOffload": "HW Offload", "echoAdminSt": "Echo"
-            }
-          }
-        }
-      ]
-    },
-    {
-      "id": 9,
-      "type": "table",
-      "title": "Nexus Interface Inventory (Admin / Oper / Qualifier / Speed / Layer)",
-      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 11 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [
-        { "expr": "sys_intf_bw{device_id=\"$device\"}", "format": "table", "instant": true, "refId": "A" }
-      ],
-      "transformations": [
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true, "__name__": true, "instance": true, "job": true, "subscription": true,
-              "source": true, "device_id": true, "site": true, "dn": true, "sys_intf": true, "rn": true,
-              "FECMode": true, "autoNeg": true, "beacon": true, "dfeAdaptiveTuning": true, "fop": true,
-              "gracefulConv": true, "hashDist": true, "lacpDelayMode": true, "lacpVpcConvergence": true,
-              "lastBundleMbr": true, "lastSt": true, "lastUnbundleMbr": true, "linkActiveJitterMgmt": true,
-              "linkFlapErrDis": true, "linkLog": true, "linkLoopback": true, "linkTransmitReset": true,
-              "loadDefer": true, "mac": true, "mdix": true, "mediaType": true, "medium": true, "mediumType": true,
-              "operChannelMode": true, "operUpdatedType": true, "opticsLoopback": true, "packetTimestampState": true,
-              "pcMode": true, "portT": true, "routerMac": true, "routerMacIpv6Extract": true, "snmpTrapSt": true,
-              "spanMode": true, "speedGroup": true, "squelch": true, "suspIndividual": true, "switchingSt": true,
-              "transMode": true, "trunkLog": true, "trunkVlans": true, "uniDirectionalEthernet": true,
-              "usage": true, "userCfgdFlags": true, "vlanT": true, "voiceVlanType": true, "Value": true
-            },
-            "renameByName": {
-              "id": "Interface", "descr": "Description", "layer": "Layer",
-              "adminSt": "Admin", "operSt": "Oper", "operStQual": "Qualifier",
-              "speed": "Speed", "mode": "Mode", "encap": "Encap"
+              "TABLE_vrf": "VRF", "TABLE_neighbor": "Neighbor", "state": "State",
+              "Value #A": "Remote AS", "Value #B": "Prefixes Rx", "Value #C": "OutQ"
             }
           }
         }
@@ -188,7 +142,7 @@
       "fieldConfig": {
         "overrides": [
           {
-            "matcher": { "id": "byName", "options": "Oper" },
+            "matcher": { "id": "byName", "options": "State" },
             "properties": [
               { "id": "custom.cellOptions", "value": { "type": "color-background" } },
               {
@@ -197,8 +151,10 @@
                   {
                     "type": "value",
                     "options": {
-                      "up": { "text": "UP", "color": "green" },
-                      "down": { "text": "DOWN", "color": "red" }
+                      "Established": { "text": "Established", "color": "green" },
+                      "Idle": { "text": "Idle", "color": "red" },
+                      "Active": { "text": "Active", "color": "orange" },
+                      "Connect": { "text": "Connect", "color": "orange" }
                     }
                   }
                 ]
@@ -209,10 +165,100 @@
       }
     },
     {
+      "id": 8,
+      "type": "table",
+      "title": "EIGRP Neighbors (All VRFs)",
+      "gridPos": { "h": 8, "w": 10, "x": 14, "y": 5 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "nxos_eigrp_peer_holdtime{device_id=\"$device\"}", "format": "table", "instant": true, "refId": "A" }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true, "__name__": true, "instance": true, "job": true,
+              "subscription": true, "source": true, "device_id": true, "site": true, "TABLE_peer": true
+            },
+            "renameByName": {
+              "TABLE_vrf": "VRF", "TABLE_asn": "ASN", "peer_ipaddr": "Neighbor IP",
+              "peer_ifname": "Interface", "Value": "Hold (s)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Interface Throughput (In / Out bps)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 13 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "nxos_intf_eth_inrate1_bits{device_id=\"$device\"} > 0", "legendFormat": "IN {{TABLE_interface}}", "refId": "A" },
+        { "expr": "nxos_intf_eth_outrate1_bits{device_id=\"$device\"} > 0", "legendFormat": "OUT {{TABLE_interface}}", "refId": "B" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bps", "custom": { "fillOpacity": 12, "lineInterpolation": "smooth" } } }
+    },
+    {
       "id": 10,
+      "type": "table",
+      "title": "Top Interfaces — P95 In / Out bps (Selected Range)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 13 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "topk(20, quantile_over_time(0.95, nxos_intf_eth_inrate1_bits{device_id=\"$device\"}[$__range]))", "format": "table", "instant": true, "refId": "A" },
+        { "expr": "topk(20, quantile_over_time(0.95, nxos_intf_eth_outrate1_bits{device_id=\"$device\"}[$__range]))", "format": "table", "instant": true, "refId": "B" }
+      ],
+      "transformations": [
+        { "id": "merge" },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true, "instance": true, "job": true, "subscription": true, "source": true,
+              "device_id": true, "site": true, "svi_arp_type": true, "svi_mac": true, "svi_rsn_desc": true
+            },
+            "renameByName": {
+              "TABLE_interface": "Interface", "desc": "Description", "state": "State",
+              "Value #A": "P95 In", "Value #B": "P95 Out"
+            }
+          }
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bps" } }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Interface Errors, CRCs & Discards (/sec)",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 21 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "rate(nxos_intf_eth_inerr{device_id=\"$device\"}[5m]) > 0", "legendFormat": "In Err {{TABLE_interface}}", "refId": "A" },
+        { "expr": "rate(nxos_intf_eth_crc{device_id=\"$device\"}[5m]) > 0", "legendFormat": "CRC {{TABLE_interface}}", "refId": "B" },
+        { "expr": "rate(nxos_intf_eth_indiscard{device_id=\"$device\"}[5m]) > 0", "legendFormat": "In Discard {{TABLE_interface}}", "refId": "C" }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "CPU Utilisation Trend (User / Kernel / Total Used %)",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 21 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "100 - nxos_sys_cpu_state_idle{device_id=\"$device\"}", "legendFormat": "Total Used %", "refId": "A" },
+        { "expr": "nxos_sys_cpu_state_kernel{device_id=\"$device\"}", "legendFormat": "Kernel %", "refId": "B" },
+        { "expr": "nxos_sys_cpu_state_user{device_id=\"$device\"}", "legendFormat": "User %", "refId": "C" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100, "custom": { "fillOpacity": 12, "lineInterpolation": "smooth" } } }
+    },
+    {
+      "id": 13,
       "type": "logs",
       "title": "Live Device Syslogs — $device (Loki)",
-      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 20 },
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 28 },
       "datasource": { "type": "loki", "uid": "loki" },
       "targets": [
         {

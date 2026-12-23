@@ -16,7 +16,7 @@
         "includeAll": true,
         "allValue": ".*",
         "datasource": { "type": "prometheus", "uid": "prometheus" },
-        "query": "label_values({role=\"core\"}, device_id)",
+        "query": "label_values(nxos_sys_cpu_state_idle, device_id)",
         "refresh": 2,
         "sort": 1
       }
@@ -29,7 +29,7 @@
       "title": "Core EIGRP Neighbors (Sterling GRT)",
       "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "expr": "count({device_id=~\"$core\", __name__=~\".*eigrp.*\", vrf!=\"ALT\"}) or vector(0)", "refId": "A" }],
+      "targets": [{ "expr": "count(nxos_eigrp_peer_holdtime{device_id=~\"$core\", TABLE_vrf=\"default\"}) or vector(0)", "refId": "A" }],
       "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "orange", "value": null }, { "color": "green", "value": 1 }] } } }
     },
     {
@@ -38,16 +38,16 @@
       "title": "Core EIGRP Neighbors (VRF ALT)",
       "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "expr": "count({device_id=~\"$core\", __name__=~\".*eigrp.*\", vrf=\"ALT\"}) or vector(0)", "refId": "A" }],
+      "targets": [{ "expr": "count(nxos_eigrp_peer_holdtime{device_id=~\"$core\", TABLE_vrf=\"ALT\"}) or vector(0)", "refId": "A" }],
       "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "orange", "value": null }, { "color": "green", "value": 1 }] } } }
     },
     {
       "id": 3,
       "type": "stat",
-      "title": "Core iBGP AS 65111 Established",
+      "title": "Core iBGP Established Peers",
       "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "expr": "count({device_id=~\"$core\", __name__=~\".*bgp.*session_state.*\", session_state=~\"ESTABLISHED|fsm-established\"}) or vector(0)", "refId": "A" }],
+      "targets": [{ "expr": "count(nxos_bgp_prefixreceived{device_id=~\"$core\", state=\"Established\"}) or vector(0)", "refId": "A" }],
       "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] } } }
     },
     {
@@ -63,39 +63,64 @@
     },
     {
       "id": 5,
-      "type": "timeseries",
-      "title": "EIGRP Neighbor Change Events Over Time (Core & WAN — Loki)",
-      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 4 },
-      "datasource": { "type": "loki", "uid": "loki" },
-      "targets": [
+      "type": "table",
+      "title": "Core EIGRP Neighbor Matrix (Per-Bank GRT & VRF ALT)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "nxos_eigrp_peer_holdtime{device_id=~\"$core\"}", "format": "table", "instant": true, "refId": "A" }],
+      "transformations": [
         {
-          "expr": "sum by (device_id) (count_over_time({job=\"cisco-syslog\", role=~\"core|wan\"} |= \"DUAL-5-NBRCHANGE\" [5m]))",
-          "legendFormat": "{{device_id}}",
-          "refId": "A"
+          "id": "organize",
+          "options": {
+            "excludeByName": { "Time": true, "__name__": true, "instance": true, "job": true, "subscription": true, "source": true, "TABLE_peer": true },
+            "renameByName": {
+              "site": "Site", "device_id": "Core Switch", "TABLE_vrf": "VRF",
+              "TABLE_asn": "ASN", "peer_ipaddr": "Neighbor IP", "peer_ifname": "Interface", "Value": "Hold (s)"
+            }
+          }
         }
-      ],
-      "fieldConfig": { "defaults": { "custom": { "drawStyle": "bars", "fillOpacity": 65 } } }
+      ]
     },
     {
       "id": 6,
-      "type": "timeseries",
-      "title": "BGP Adjacency Changes Over Time (Core — Loki)",
-      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 4 },
-      "datasource": { "type": "loki", "uid": "loki" },
+      "type": "table",
+      "title": "Core BGP Peer Matrix (iBGP AS 65111 & External Peers)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
+        { "expr": "nxos_bgp_neighboras{device_id=~\"$core\"}", "format": "table", "instant": true, "refId": "A" },
+        { "expr": "nxos_bgp_prefixreceived{device_id=~\"$core\"}", "format": "table", "instant": true, "refId": "B" }
+      ],
+      "transformations": [
+        { "id": "merge" },
         {
-          "expr": "sum by (device_id) (count_over_time({job=\"cisco-syslog\", role=\"core\"} |= \"BGP-5-ADJCHANGE\" [5m]))",
-          "legendFormat": "{{device_id}}",
-          "refId": "A"
+          "id": "organize",
+          "options": {
+            "excludeByName": { "Time": true, "instance": true, "job": true, "subscription": true, "source": true, "TABLE_af": true, "TABLE_saf": true },
+            "renameByName": {
+              "site": "Site", "device_id": "Core Switch", "TABLE_vrf": "VRF",
+              "TABLE_neighbor": "Neighbor", "state": "State", "Value #A": "Remote AS", "Value #B": "Prefixes Rx"
+            }
+          }
         }
       ],
-      "fieldConfig": { "defaults": { "custom": { "drawStyle": "bars", "fillOpacity": 65 } } }
+      "fieldConfig": {
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "State" },
+            "properties": [
+              { "id": "custom.cellOptions", "value": { "type": "color-background" } },
+              { "id": "mappings", "value": [{ "type": "value", "options": { "Established": { "text": "Established", "color": "green" }, "Idle": { "text": "Idle", "color": "red" } } }] }
+            ]
+          }
+        ]
+      }
     },
     {
       "id": 7,
       "type": "logs",
       "title": "Core & Core↔WAN EIGRP / iBGP / BFD / HSRP Live Syslogs (Loki)",
-      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 11 },
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 12 },
       "datasource": { "type": "loki", "uid": "loki" },
       "targets": [
         {
