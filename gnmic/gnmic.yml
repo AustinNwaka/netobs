@@ -94,4 +94,4 @@ outputs:
     expiration: 2m
     export-timestamps: false
     strings-as-labels: true
-    add-target: none
+    add-target: if-not-present
