@@ -15,7 +15,7 @@
         "multi": true,
         "includeAll": true,
         "datasource": { "type": "prometheus", "uid": "prometheus" },
-        "query": "label_values(nxos_pim_dr_priority, device_id)",
+        "query": "label_values(nxos_pim_dr_priority{device_id!~\".*NEW.*\"}, device_id)",
         "refresh": 2,
         "sort": 1
       }

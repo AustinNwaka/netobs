@@ -13,7 +13,7 @@
         "label": "Nexus Device",
         "type": "query",
         "datasource": { "type": "prometheus", "uid": "prometheus" },
-        "query": "label_values(nxos_sys_cpu_state_idle, device_id)",
+        "query": "label_values(nxos_sys_cpu_state_idle{device_id!~\".*NEW.*\"}, device_id)",
         "refresh": 2,
         "sort": 1
       },
