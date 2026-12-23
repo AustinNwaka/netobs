@@ -14,7 +14,6 @@
         "type": "query",
         "multi": true,
         "includeAll": true,
-        "allValue": ".*",
         "datasource": { "type": "prometheus", "uid": "prometheus" },
         "query": "label_values(nxos_pim_dr_priority, device_id)",
         "refresh": 2,
@@ -115,12 +114,13 @@
     {
       "id": 8,
       "type": "table",
-      "title": "ACI-IPN Links — P95 In / Out bps (Selected Range)",
+      "title": "ACI-IPN Links — Configured MTU & P95 In / Out bps (Selected Range)",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 11 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
-        { "expr": "topk(20, max by (device_id, TABLE_interface) (quantile_over_time(0.95, nxos_intf_eth_inrate1_bits{device_id=~\"$ipn\"}[$__range])))", "format": "table", "instant": true, "refId": "A" },
-        { "expr": "topk(20, max by (device_id, TABLE_interface) (quantile_over_time(0.95, nxos_intf_eth_outrate1_bits{device_id=~\"$ipn\"}[$__range])))", "format": "table", "instant": true, "refId": "B" }
+        { "expr": "max by (device_id, TABLE_interface) (nxos_intf_eth_mtu{device_id=~\"$ipn\"} or nxos_intf_svi_mtu{device_id=~\"$ipn\"})", "format": "table", "instant": true, "refId": "A" },
+        { "expr": "topk(20, max by (device_id, TABLE_interface) (quantile_over_time(0.95, nxos_intf_eth_inrate1_bits{device_id=~\"$ipn\"}[$__range])))", "format": "table", "instant": true, "refId": "B" },
+        { "expr": "topk(20, max by (device_id, TABLE_interface) (quantile_over_time(0.95, nxos_intf_eth_outrate1_bits{device_id=~\"$ipn\"}[$__range])))", "format": "table", "instant": true, "refId": "C" }
       ],
       "transformations": [
         { "id": "merge" },
@@ -128,11 +128,27 @@
           "id": "organize",
           "options": {
             "excludeByName": { "Time": true },
-            "renameByName": { "device_id": "IPN Switch", "TABLE_interface": "Interface", "Value #A": "P95 In", "Value #B": "P95 Out" }
+            "renameByName": {
+              "device_id": "IPN Switch", "TABLE_interface": "Interface",
+              "Value #A": "MTU", "Value #B": "P95 In", "Value #C": "P95 Out"
+            }
           }
         }
       ],
-      "fieldConfig": { "defaults": { "unit": "bps" } }
+      "fieldConfig": {
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "MTU" },
+            "properties": [
+              { "id": "decimals", "value": 0 },
+              { "id": "custom.cellOptions", "value": { "type": "color-text" } },
+              { "id": "thresholds", "value": { "mode": "absolute", "steps": [{ "color": "orange", "value": null }, { "color": "green", "value": 9150 }] } }
+            ]
+          },
+          { "matcher": { "id": "byName", "options": "P95 In" }, "properties": [{ "id": "unit", "value": "bps" }] },
+          { "matcher": { "id": "byName", "options": "P95 Out" }, "properties": [{ "id": "unit", "value": "bps" }] }
+        ]
+      }
     },
     {
       "id": 9,

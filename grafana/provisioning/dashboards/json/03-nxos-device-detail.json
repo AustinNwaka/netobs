@@ -205,12 +205,13 @@
     {
       "id": 10,
       "type": "table",
-      "title": "Top Interfaces — P95 In / Out bps (Selected Range)",
+      "title": "Top Interfaces — MTU & P95 In / Out bps (Selected Range)",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 13 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
-        { "expr": "topk(20, max by (TABLE_interface) (quantile_over_time(0.95, nxos_intf_eth_inrate1_bits{device_id=\"$device\"}[$__range])))", "format": "table", "instant": true, "refId": "A" },
-        { "expr": "topk(20, max by (TABLE_interface) (quantile_over_time(0.95, nxos_intf_eth_outrate1_bits{device_id=\"$device\"}[$__range])))", "format": "table", "instant": true, "refId": "B" }
+        { "expr": "max by (TABLE_interface) (nxos_intf_eth_mtu{device_id=\"$device\"} or nxos_intf_svi_mtu{device_id=\"$device\"})", "format": "table", "instant": true, "refId": "A" },
+        { "expr": "topk(20, max by (TABLE_interface) (quantile_over_time(0.95, nxos_intf_eth_inrate1_bits{device_id=\"$device\"}[$__range])))", "format": "table", "instant": true, "refId": "B" },
+        { "expr": "topk(20, max by (TABLE_interface) (quantile_over_time(0.95, nxos_intf_eth_outrate1_bits{device_id=\"$device\"}[$__range])))", "format": "table", "instant": true, "refId": "C" }
       ],
       "transformations": [
         { "id": "merge" },
@@ -220,13 +221,20 @@
             "excludeByName": { "Time": true },
             "renameByName": {
               "TABLE_interface": "Interface",
-              "Value #A": "P95 In",
-              "Value #B": "P95 Out"
+              "Value #A": "MTU",
+              "Value #B": "P95 In",
+              "Value #C": "P95 Out"
             }
           }
         }
       ],
-      "fieldConfig": { "defaults": { "unit": "bps" } }
+      "fieldConfig": {
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "MTU" }, "properties": [{ "id": "decimals", "value": 0 }] },
+          { "matcher": { "id": "byName", "options": "P95 In" }, "properties": [{ "id": "unit", "value": "bps" }] },
+          { "matcher": { "id": "byName", "options": "P95 Out" }, "properties": [{ "id": "unit", "value": "bps" }] }
+        ]
+      }
     },
     {
       "id": 11,
